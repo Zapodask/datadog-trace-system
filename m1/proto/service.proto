@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package api;
+
+option go_package = "./proto";
+
+service ApiService {
+  rpc GetStatus(StatusRequest) returns (StatusResponse);
+  rpc HealthCheck(HealthRequest) returns (HealthResponse);
+}
+
+message StatusRequest {}
+
+message StatusResponse {
+  string message = 1;
+  string status = 2;
+  string datadog = 3;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+}

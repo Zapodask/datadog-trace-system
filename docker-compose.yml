@@ -1,0 +1,77 @@
+version: "3.8"
+
+services:
+  datadog-agent:
+    image: gcr.io/datadoghq/agent:7
+    environment:
+      - DD_API_KEY=${DD_API_KEY}
+      - DD_SITE=us5.datadoghq.com
+      - DD_DOGSTATSD_NON_LOCAL_TRAFFIC=true
+      - DD_APM_ENABLED=true
+      - DD_APM_NON_LOCAL_TRAFFIC=true
+      - DD_LOGS_ENABLED=true
+      - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+    ports:
+      - "8126:8126"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc/:/host/proc/:ro
+      - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+
+  flask-api:
+    build: ./m1
+    ports:
+      - "8000:8000"
+    environment:
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_AGENT_PORT=8126
+      - DD_SERVICE=flask-api
+      - DD_ENV=local
+      - DD_VERSION=1.0.0
+      - DD_LOGS_INJECTION=true
+    depends_on:
+      - datadog-agent
+
+  grpc-api:
+    build: ./m2
+    ports:
+      - "50051:50051"
+    environment:
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_AGENT_PORT=8126
+      - DD_SERVICE=grpc-api
+      - DD_ENV=local
+      - DD_VERSION=1.0.0
+      - DD_TRACE_SAMPLE_RATE=1.0
+      - RABBITMQ_URL=amqp://admin:admin@rabbitmq:5672/
+    depends_on:
+      - datadog-agent
+      - rabbitmq
+
+  node-api:
+    build: ./m3
+    ports:
+      - "3000:3000"
+    environment:
+      - RABBITMQ_URL=amqp://admin:admin@rabbitmq:5672
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_AGENT_PORT=8126
+      - DD_SERVICE=node-rabbitmq-consumer
+      - DD_ENV=local
+      - DD_VERSION=1.0.0
+      - DD_LOGS_INJECTION=true
+    depends_on:
+      - rabbitmq
+      - datadog-agent
+    labels:
+      com.datadoghq.ad.logs: '[{"source": "nodejs", "service": "node-rabbitmq-consumer"}]'
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin
